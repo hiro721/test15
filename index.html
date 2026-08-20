@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英語翻訳・読み上げアプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #10b981; 
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #059669; 
+        }
+    </style>
+</head>
+<body class="bg-emerald-50 text-gray-800 font-sans min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-emerald-600 text-white p-4 shadow-md sticky top-0 z-10 flex justify-between items-center max-w-md mx-auto w-full">
+        <h1 class="text-xl font-bold tracking-wider flex items-center">
+            <i class="fas fa-language mr-2"></i>英語学習アシスタント
+        </h1>
+        <button id="settings-btn" class="p-2 text-emerald-100 hover:text-white transition rounded-full hover:bg-emerald-700" title="APIキー設定">
+            <i class="fas fa-cog text-lg"></i>
+        </button>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow p-4 max-w-md mx-auto w-full flex flex-col gap-6">
+        
+        <!-- 翻訳エリア -->
+        <section class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-5">
+            <div class="flex justify-between items-center mb-2">
+                <label for="ja-input" class="block text-sm font-semibold text-emerald-700">
+                    日本語を入力してください
+                </label>
+                <button id="reset-btn" type="button" class="text-xs text-emerald-600 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg font-medium transition flex items-center gap-1">
+                    <i class="fas fa-rotate-right"></i> 新規学習
+                </button>
+            </div>
+            <textarea id="ja-input" rows="3" class="w-full bg-gray-50 border border-gray-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition" placeholder="例：こんにちは、私の名前はケンです。"></textarea>
+            
+            <div class="mt-4 flex justify-between items-center">
+                <button id="translate-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition-colors flex justify-center items-center gap-2">
+                    <i class="fas fa-exchange-alt"></i> 英語に翻訳する
+                </button>
+            </div>
+            
+            <!-- エラー・通知メッセージ表示エリア -->
+            <div id="error-message" class="hidden mt-3 text-red-500 text-sm font-medium"></div>
+            <div id="info-message" class="hidden mt-3 text-emerald-600 text-xs font-medium"></div>
+        </section>
+
+        <!-- 翻訳結果表示エリア -->
+        <section id="result-section" class="hidden bg-white rounded-2xl shadow-sm border border-emerald-100 p-5 border-l-4 border-l-emerald-500">
+            <div class="flex justify-between items-center mb-1">
+                <span class="text-sm font-semibold text-gray-500">翻訳結果</span>
+                <span id="engine-badge" class="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium"></span>
+            </div>
+            <div id="en-output" class="text-lg font-bold text-gray-800 mb-4 break-words">
+                <!-- 翻訳された英語がここに入ります -->
+            </div>
+            
+            <!-- 発音スピード切り替えボタン -->
+            <div class="flex items-center justify-between bg-emerald-50/80 rounded-xl p-2 mb-4 text-xs font-semibold text-emerald-800">
+                <span class="flex items-center gap-1 pl-1">
+                    <i class="fas fa-gauge-high"></i> スピード:
+                </span>
+                <div id="speed-selector" class="flex gap-1">
+                    <button type="button" class="speed-btn active-speed px-2.5 py-1 rounded-lg transition-all bg-emerald-600 text-white font-bold shadow-xs" data-speed="0.8">ゆっくり</button>
+                    <button type="button" class="speed-btn px-2.5 py-1 rounded-lg transition-all text-gray-600 hover:bg-white/60" data-speed="0.95">ふつう</button>
+                    <button type="button" class="speed-btn px-2.5 py-1 rounded-lg transition-all text-gray-600 hover:bg-white/60" data-speed="1.1">速め</button>
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button id="speak-btn" class="flex-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 font-bold py-3 px-4 rounded-xl transition-colors flex justify-center items-center gap-2">
+                    <i class="fas fa-volume-up text-xl"></i> 聞く
+                </button>
+                <button id="save-btn" class="flex-1 bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-4 rounded-xl transition-colors flex justify-center items-center gap-2">
+                    <i class="fas fa-bookmark"></i> 保存する
+                </button>
+            </div>
+        </section>
+
+        <!-- 学習のきろく（履歴）エリア -->
+        <section class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-5 mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-emerald-800">
+                    <i class="fas fa-book-open mr-2"></i>学習のきろく
+                </h2>
+                <span id="history-count" class="text-xs bg-emerald-100 text-emerald-800 py-1 px-2 rounded-full font-bold">0件</span>
+            </div>
+            
+            <!-- 履歴リスト -->
+            <div id="history-list" class="flex flex-col gap-3">
+                <!-- 履歴アイテムがここに追加されます -->
+            </div>
+            
+            <!-- 履歴が空のときの表示 -->
+            <div id="empty-history" class="text-center py-6 text-gray-400 text-sm">
+                まだ保存された英語はありません。<br>翻訳して保存してみましょう！
+            </div>
+        </section>
+
+    </main>
+
+    <!-- APIキー設定モーダル -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden flex justify-center items-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
+            <h3 class="text-lg font-bold text-gray-800 mb-3 flex items-center gap-2">
+                <i class="fas fa-key text-emerald-600"></i> Gemini APIキー設定
+            </h3>
+            <p class="text-xs text-gray-600 mb-4 leading-relaxed">
+                Gemini APIキーを入力するとAI翻訳を利用できます。未設定の場合は自動的に無料の標準翻訳機能が使用されます。
+            </p>
+            <input type="password" id="api-key-input" class="w-full bg-gray-50 border border-gray-300 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-4" placeholder="AIキーを入力 (任意)">
+            <div class="flex justify-end gap-2">
+                <button id="close-modal-btn" class="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-xl">キャンセル</button>
+                <button id="save-key-btn" class="px-4 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 状態管理 ---
+        let currentJapanese = "";
+        let currentEnglish = "";
+        let usedEngine = "";
+        let selectedSpeed = 0.8; // デフォルトはゆっくり
+        let isTranslating = false;
+        
+        // --- DOM要素の取得 ---
+        const jaInput = document.getElementById('ja-input');
+        const translateBtn = document.getElementById('translate-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const errorMessage = document.getElementById('error-message');
+        const infoMessage = document.getElementById('info-message');
+        
+        const resultSection = document.getElementById('result-section');
+        const enOutput = document.getElementById('en-output');
+        const engineBadge = document.getElementById('engine-badge');
+        const speakBtn = document.getElementById('speak-btn');
+        const saveBtn = document.getElementById('save-btn');
+        
+        const historyList = document.getElementById('history-list');
+        const emptyHistory = document.getElementById('empty-history');
+        const historyCount = document.getElementById('history-count');
+
+        const settingsBtn = document.getElementById('settings-btn');
+        const settingsModal = document.getElementById('settings-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const saveKeyBtn = document.getElementById('save-key-btn');
+        const apiKeyInput = document.getElementById('api-key-input');
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderHistory();
+            initVoiceSynthesis();
+            setupSpeedButtons();
+            setupSettingsModal();
+            setupTranslationHandler();
+            setupResetHandler();
+        });
+
+        // 新規学習（リセット）ボタンの処理
+        function setupResetHandler() {
+            resetBtn.addEventListener('click', () => {
+                jaInput.value = '';
+                currentJapanese = '';
+                currentEnglish = '';
+                enOutput.textContent = '';
+                resultSection.classList.add('hidden');
+                errorMessage.classList.add('hidden');
+                infoMessage.classList.add('hidden');
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                showCustomMessage("リセットしました。新しい文章を入力できます");
+            });
+        }
+
+        // モーダルの初期化
+        function setupSettingsModal() {
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) {
+                apiKeyInput.value = savedKey;
+            }
+
+            settingsBtn.addEventListener('click', () => {
+                settingsModal.classList.remove('hidden');
+            });
+
+            closeModalBtn.addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+            });
+
+            saveKeyBtn.addEventListener('click', () => {
+                const key = apiKeyInput.value.trim();
+                if (key) {
+                    localStorage.setItem('gemini_api_key', key);
+                    showCustomMessage("APIキーを保存しました");
+                } else {
+                    localStorage.removeItem('gemini_api_key');
+                    showCustomMessage("APIキーを削除しました（標準翻訳を使用します）");
+                }
+                settingsModal.classList.add('hidden');
+            });
+        }
+
+        // スピード切り替えボタンの設定
+        function setupSpeedButtons() {
+            const speedBtns = document.querySelectorAll('.speed-btn');
+            speedBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    speedBtns.forEach(b => {
+                        b.classList.remove('bg-emerald-600', 'text-white', 'font-bold', 'shadow-xs');
+                        b.classList.add('text-gray-600');
+                    });
+                    btn.classList.remove('text-gray-600');
+                    btn.classList.add('bg-emerald-600', 'text-white', 'font-bold', 'shadow-xs');
+                    
+                    selectedSpeed = parseFloat(btn.getAttribute('data-speed'));
+                });
+            });
+        }
+
+        // 音声エンジン事前ロード
+        function initVoiceSynthesis() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = () => {
+                    window.speechSynthesis.getVoices();
+                };
+            }
+        }
+
+        // 高品質な英語音声の優先選択ロジック
+        function getBestEnglishVoice() {
+            if (!('speechSynthesis' in window)) return null;
+            const voices = window.speechSynthesis.getVoices();
+            if (!voices || voices.length === 0) return null;
+
+            const englishVoices = voices.filter(v => v.lang && v.lang.startsWith('en'));
+            if (englishVoices.length === 0) return null;
+
+            const qualityKeywords = ['natural', 'google', 'enhanced', 'premium', 'neural', 'samantha', 'jenny', 'guy', 'aria', 'alex'];
+
+            for (const keyword of qualityKeywords) {
+                const match = englishVoices.find(v => 
+                    v.name.toLowerCase().includes(keyword) && 
+                    (v.lang === 'en-US' || v.lang === 'en-GB')
+                );
+                if (match) return match;
+            }
+
+            for (const keyword of qualityKeywords) {
+                const match = englishVoices.find(v => v.name.toLowerCase().includes(keyword));
+                if (match) return match;
+            }
+
+            const enUsVoice = englishVoices.find(v => v.lang === 'en-US');
+            if (enUsVoice) return enUsVoice;
+
+            return englishVoices[0];
+        }
+
+        // 翻訳処理メインハンドラー
+        function setupTranslationHandler() {
+            translateBtn.addEventListener('click', async () => {
+                const text = jaInput.value.trim();
+                if (!text) {
+                    showCustomMessage("日本語を入力してください");
+                    return;
+                }
+
+                if (isTranslating) return;
+
+                isTranslating = true;
+                translateBtn.disabled = true;
+                translateBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 翻訳中...';
+                errorMessage.classList.add('hidden');
+                infoMessage.classList.add('hidden');
+                resultSection.classList.add('hidden');
+
+                try {
+                    const result = await performTranslation(text);
+                    currentJapanese = text;
+                    currentEnglish = result.text;
+                    usedEngine = result.engine;
+
+                    enOutput.textContent = result.text;
+                    engineBadge.textContent = result.engine;
+                    resultSection.classList.remove('hidden');
+                } catch (error) {
+                    console.error("Translation failed:", error);
+                    errorMessage.textContent = "翻訳できませんでした。通信環境を確認してもう一度お試しください。";
+                    errorMessage.classList.remove('hidden');
+                } finally {
+                    isTranslating = false;
+                    translateBtn.disabled = false;
+                    translateBtn.innerHTML = '<i class="fas fa-exchange-alt"></i> 英語に翻訳する';
+                }
+            });
+        }
+
+        // 翻訳統合処理（Gemini API 優先 -> MyMemory API への自動フォールバック）
+        async function performTranslation(text) {
+            const savedApiKey = localStorage.getItem('gemini_api_key');
+            
+            // 1. APIキーがあれば Gemini API を呼び出す
+            if (savedApiKey) {
+                try {
+                    const geminiText = await callGeminiAPI(text, savedApiKey);
+                    return { text: geminiText, engine: "Gemini AI" };
+                } catch (e) {
+                    console.warn("Gemini API error, falling back to free API:", e);
+                }
+            }
+
+            // 2. 無料翻訳APIへフォールバック
+            try {
+                const freeText = await callFreeTranslateAPI(text);
+                return { text: freeText, engine: "標準翻訳" };
+            } catch (e) {
+                throw new Error("All translation services failed.");
+            }
+        }
+
+        // Gemini AI API 呼び出し
+        async function callGeminiAPI(text, apiKey) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+            const prompt = `あなたは優秀な英語教師です。次の中学生が入力した日本語を、自然で一般的な英語に翻訳してください。出力は翻訳された英語のみとしてください。解説や記号は不要です。\n\n${text}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            if (!response.ok) {
+                throw new Error(`API Error: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            const translated = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!translated) throw new Error("No response text");
+            return translated.trim();
+        }
+
+        // 無料翻訳API (MyMemory API)
+        async function callFreeTranslateAPI(text) {
+            const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ja|en`;
+            const response = await fetch(url);
+            if (!response.ok) throw new Error("Free translation service unavailable");
+            
+            const data = await response.json();
+            if (data.responseData && data.responseData.translatedText) {
+                return decodeHTMLEntities(data.responseData.translatedText);
+            }
+            throw new Error("Invalid response format");
+        }
+
+        // HTMLエンティティのデコード (例: &#39; -> ')
+        function decodeHTMLEntities(text) {
+            const textarea = document.createElement('textarea');
+            textarea.innerHTML = text;
+            return textarea.value;
+        }
+
+        // 音声読み上げ処理
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) {
+                showCustomMessage("お使いの端末は音声読み上げに対応していません。");
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+
+            const formattedText = text.replace(/([.!?])\s*/g, "$1 ");
+            const utterance = new SpeechSynthesisUtterance(formattedText);
+            utterance.lang = 'en-US';
+            utterance.rate = selectedSpeed;
+            utterance.pitch = 1.0;
+
+            const bestVoice = getBestEnglishVoice();
+            if (bestVoice) {
+                utterance.voice = bestVoice;
+            }
+
+            utterance.onstart = () => {
+                speakBtn.classList.add('bg-emerald-200', 'ring-2', 'ring-emerald-400');
+                speakBtn.innerHTML = '<i class="fas fa-volume-high text-xl animate-bounce"></i> 再生中...';
+            };
+
+            const resetSpeakBtn = () => {
+                speakBtn.classList.remove('bg-emerald-200', 'ring-2', 'ring-emerald-400');
+                speakBtn.innerHTML = '<i class="fas fa-volume-up text-xl"></i> 聞く';
+            };
+
+            utterance.onend = resetSpeakBtn;
+            utterance.onerror = resetSpeakBtn;
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        speakBtn.addEventListener('click', () => {
+            if (currentEnglish) {
+                speakText(currentEnglish);
+            }
+        });
+
+        // 保存処理
+        saveBtn.addEventListener('click', () => {
+            if (!currentJapanese || !currentEnglish) return;
+
+            const history = getHistory();
+            
+            if (history.length > 0 && history[0].en === currentEnglish) {
+                showCustomMessage("すでに保存されています");
+                return;
+            }
+
+            const newItem = {
+                id: Date.now().toString(),
+                ja: currentJapanese,
+                en: currentEnglish,
+                date: new Date().toLocaleDateString('ja-JP')
+            };
+
+            history.unshift(newItem);
+            localStorage.setItem('translation_history', JSON.stringify(history));
+            
+            renderHistory();
+            
+            const originalText = saveBtn.innerHTML;
+            saveBtn.innerHTML = '<i class="fas fa-check"></i> 保存しました';
+            saveBtn.classList.replace('bg-gray-800', 'bg-emerald-600');
+            
+            setTimeout(() => {
+                saveBtn.innerHTML = originalText;
+                saveBtn.classList.replace('bg-emerald-600', 'bg-gray-800');
+            }, 2000);
+        });
+
+        function getHistory() {
+            const saved = localStorage.getItem('translation_history');
+            return saved ? JSON.parse(saved) : [];
+        }
+
+        function renderHistory() {
+            const history = getHistory();
+            historyList.innerHTML = '';
+            
+            historyCount.textContent = `${history.length}件`;
+
+            if (history.length === 0) {
+                emptyHistory.classList.remove('hidden');
+                return;
+            }
+
+            emptyHistory.classList.add('hidden');
+
+            history.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "bg-gray-50 rounded-xl p-4 border border-gray-100 flex flex-col gap-2 shadow-xs";
+                
+                card.innerHTML = `
+                    <div class="text-xs text-gray-500">${item.ja}</div>
+                    <div class="text-md font-bold text-gray-800 break-words">${item.en}</div>
+                    <div class="flex justify-between items-center mt-2 border-t border-gray-200 pt-2">
+                        <span class="text-xs text-gray-400">${item.date}</span>
+                        <div class="flex gap-2">
+                            <button class="play-history-btn w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex justify-center items-center hover:bg-emerald-200 transition" data-text="${item.en}">
+                                <i class="fas fa-volume-up text-sm"></i>
+                            </button>
+                            <button class="delete-history-btn w-8 h-8 rounded-full bg-red-50 text-red-500 flex justify-center items-center hover:bg-red-100 transition" data-id="${item.id}">
+                                <i class="fas fa-trash-alt text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                historyList.appendChild(card);
+            });
+
+            document.querySelectorAll('.play-history-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const text = e.currentTarget.getAttribute('data-text');
+                    speakText(text);
+                });
+            });
+
+            document.querySelectorAll('.delete-history-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.currentTarget.getAttribute('data-id');
+                    deleteHistoryItem(id);
+                });
+            });
+        }
+
+        function deleteHistoryItem(id) {
+            let history = getHistory();
+            history = history.filter(item => item.id !== id);
+            localStorage.setItem('translation_history', JSON.stringify(history));
+            renderHistory();
+        }
+
+        // カスタム通知トースト
+        function showCustomMessage(msg) {
+            const existing = document.getElementById('custom-toast');
+            if (existing) existing.remove();
+
+            const toast = document.createElement('div');
+            toast.id = 'custom-toast';
+            toast.className = 'fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-4 py-2 rounded-full text-sm shadow-lg z-50 transition-opacity duration-300';
+            toast.textContent = msg;
+            
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
